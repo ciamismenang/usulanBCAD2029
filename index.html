@@ -167,6 +167,14 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
 .kartuMemuat{position:relative}
 .kartuMemuat::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.6);border-radius:16px}
 .btn .spin,.btn-kecil .spin{width:13px;height:13px}
+.pengaruhTags{display:flex;flex-wrap:wrap;gap:6px}
+.tagDesa{display:inline-flex;align-items:center;gap:6px;background:var(--hijau);color:#fff;border-radius:18px;padding:6px 6px 6px 12px;font-size:14px}
+.tagDesa small{opacity:.85}
+.tagDesa button{background:rgba(255,255,255,.25);color:#fff;border:0;border-radius:50%;width:24px;height:24px;font-size:15px;line-height:1;cursor:pointer}
+.chipDesa{border:1px solid var(--garis);background:#fff;border-radius:18px;padding:8px 12px;font-size:14px;cursor:pointer}
+.chipDesa small{color:var(--abu)}
+.chipDesa:active{transform:scale(.97)}
+.pilihDesa{margin-top:6px;padding-top:4px;border-top:1px dashed #F3E3D3}
 </style>
 </head>
 <body>
@@ -325,11 +333,18 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
       <input type="text" name="peranLain" placeholder="mis. ketua karang taruna, bidan desa"></div></div>
   <div class="q"><label class="t">Sumber basis pendukung <span class="opsional">(boleh lebih dari 1)</span></label>
     <div class="chips" data-c="basis"></div></div>
-  <div class="q"><label class="t">Desa pengaruh terkuat</label>
-    <select name="w1"></select>
-    <div class="kecil">Otomatis = desa domisili; ganti bila pengaruh terkuatnya di tempat lain.</div>
-    <button type="button" class="tautan tambahDesa">+ Tambah desa pengaruh lain (maks. 2)</button>
-    <div class="boxDesaLain hidden"><select name="w2" style="margin-top:8px"></select><select name="w3" style="margin-top:8px"></select></div></div>
+  <div class="q"><label class="t">Desa pengaruh <span class="opsional">(maks. 3, yang pertama = terkuat)</span></label>
+    <input type="hidden" name="w1"><input type="hidden" name="w2"><input type="hidden" name="w3">
+    <div class="pengaruhTags"></div>
+    <div class="kecil">Desa pertama otomatis = desa domisili. Ketuk × untuk menghapus.</div>
+    <button type="button" class="tautan tambahDesa">+ Tambah / ganti desa pengaruh</button>
+    <div class="pilihDesa hidden">
+      <div class="sub-l labelSekitar">Desa di kecamatan yang sama</div>
+      <div class="chips desaSekitar"></div>
+      <div class="sub-l">Desa di kecamatan lain</div>
+      <input type="text" class="cariDesa" placeholder="Ketik nama desa (min. 3 huruf)">
+      <div class="chips hasilCariDesa" style="margin-top:8px"></div>
+    </div></div>
   <div class="q"><label class="t">Perkiraan suara pribadi</label>
     <div class="chips" data-r="suara"></div></div>
   <div class="q"><label class="t">Rekam jejak <span class="opsional">(opsional, boleh lebih dari 1)</span></label>
@@ -353,7 +368,7 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
 
 <script>
 /* ====== KONFIGURASI ====== */
-const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbwKtYsBSlBJ1VkSaGe8rBxyQiJ1F943l_4ys5XunkDJJZ48nbkNk7RiqJeJy0iKzi3eVA/exec";   // dari Apps Script: Deploy > Web app
+const URL_SCRIPT = "ISI_URL_WEB_APP_APPS_SCRIPT";   // dari Apps Script: Deploy > Web app
 const MAKS = 5;                                       // maks. calon per pengusul DPC & kader (dicek juga di server); Bidang DPD tanpa batas
 const MAKS_LAYAR_BIDANG = 30;                         // bidang: kartu per sekali kirim (banyak calon sekaligus → pakai Google Sheet impor)
 const maksKini=()=>unsurP()=="Bidang DPD"?MAKS_LAYAR_BIDANG:MAKS;
@@ -626,10 +641,37 @@ function buatKartu(){
   el.querySelectorAll("[data-r],[data-c]").forEach(box=>{
     const k=box.dataset.r||box.dataset.c,t=box.dataset.r?"radio":"checkbox",lb=LABEL_OPSI[k]||{};
     box.innerHTML=OPSI[k].map(v=>`<label><input type="${t}" name="${id}_${k}" value="${v}">${lb[v]||v}</label>`).join("");});
-  el.querySelector("[name=w1]").innerHTML=optDesa("Pilih desa");
-  ["w2","w3"].forEach((w,i)=>el.querySelector(`[name=${w}]`).innerHTML=optDesa("Desa pengaruh "+(i+2)+" (opsional)"));
+  /* ----- Desa pengaruh: tag + tombol desa sekecamatan + kotak cari (tanpa dropdown panjang) ----- */
+  const wIn=["w1","w2","w3"].map(n=>el.querySelector(`[name=${n}]`));
+  const wList=()=>wIn.map(x=>x.value).filter(Boolean);
+  const setW=list=>{wIn.forEach((x,i)=>x.value=list[i]||"");tampilPengaruh();el.dispatchEvent(new Event("change",{bubbles:true}));};
+  const label=v=>{const [kk,dd]=v.split(" — ");return `${dd} <small>(${kk})</small>`;};
+  const chipDesa=(kk,dd)=>`<button type="button" class="chipDesa" data-v="${esc(kk+" — "+dd)}">${esc(dd)}${kk!=el.querySelector("[name=kec]").value?` <small>(${esc(kk)})</small>`:""}</button>`;
+  function tampilPengaruh(){
+    const L=wList(),kk=el.querySelector("[name=kec]").value;
+    el.querySelector(".pengaruhTags").innerHTML=L.length?L.map((v,i)=>`<span class="tagDesa">${i==0?"<b>★</b> ":""}${label(esc(v))}<button type="button" data-i="${i}" aria-label="Hapus">×</button></span>`).join(""):'<span class="kecil">Belum ada — pilih desa domisili dulu atau tambah di bawah.</span>';
+    el.querySelector(".desaSekitar").innerHTML=kk?WIL[kk][1].filter(dd=>!L.includes(kk+" — "+dd)).map(dd=>chipDesa(kk,dd)).join(""):"";
+    el.querySelector(".labelSekitar").classList.toggle("hidden",!kk);
+    cariDesa();
+    const penuh=L.length>=3;
+    if(penuh){el.querySelector(".pilihDesa").classList.add("hidden");el.querySelector(".cariDesa").value="";}
+    el.querySelector(".tambahDesa").textContent=penuh?"Sudah 3 desa — ketuk × untuk mengganti":"+ Tambah / ganti desa pengaruh";
+    el.querySelector(".tambahDesa").disabled=penuh;
+  }
+  function cariDesa(){
+    const q=normT(el.querySelector(".cariDesa").value),L=wList(),out=[];
+    if(q.length>=3)KEC.forEach(kk=>WIL[kk][1].forEach(dd=>{if(normT(dd).includes(q)&&!L.includes(kk+" — "+dd))out.push(chipDesa(kk,dd));}));
+    el.querySelector(".hasilCariDesa").innerHTML=q.length>=3?(out.slice(0,20).join("")||'<span class="kecil">Tidak ditemukan.</span>'):"";
+  }
+  el.querySelector(".cariDesa").addEventListener("input",e=>{e.stopPropagation();cariDesa();});
+  el.querySelector(".pilihDesa").addEventListener("click",e=>{const b=e.target.closest(".chipDesa");if(!b)return;
+    const L=wList();if(L.length>=3){b.blur();return;}setW(L.concat(b.dataset.v));hapusErr(el.querySelector(".pengaruhTags"));});
+  el.querySelector(".pengaruhTags").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;
+    const L=wList();L.splice(+b.dataset.i,1);setW(L);});
+  el.querySelector(".tambahDesa").onclick=()=>{el.querySelector(".pilihDesa").classList.toggle("hidden");};
+  el._tampilPengaruh=tampilPengaruh;
   el.querySelector(".tambahHp").onclick=e=>{el.querySelector(".boxHp").classList.remove("hidden");e.currentTarget.classList.add("hidden");};
-  el.querySelector(".tambahDesa").onclick=e=>{el.querySelector(".boxDesaLain").classList.remove("hidden");e.currentTarget.classList.add("hidden");};
+
   el.querySelector("[name=partai]").innerHTML=opt(PARTAI,"Pilih partai");
   const k=el.querySelector("[name=kec]"),d=el.querySelector("[name=desa]");
   k.innerHTML=opt(KEC,"Kecamatan");d.innerHTML=opt([],"Desa");
@@ -639,9 +681,10 @@ function buatKartu(){
     d.innerHTML=opt(list,"Desa");
     dc.innerHTML=list.map(v=>`<label><input type="radio" name="${id}_desa" value="${esc(v)}">${esc(v)}</label>`).join("");
     el.querySelector(".labelDesa").classList.toggle("hidden",!list.length);
+    if(el._tampilPengaruh)el._tampilPengaruh();
   };
   dc.addEventListener("change",e=>{if(e.target.name==id+"_desa"){d.value=e.target.value;d.onchange();}});
-  d.onchange=()=>{if(d.value)el.querySelector("[name=w1]").value=k.value+" — "+d.value;
+  d.onchange=()=>{if(d.value){const L=wList(),baru=k.value+" — "+d.value;const sisa=L.slice(1).filter(v=>v!=baru);wIn.forEach((x,i)=>x.value=[baru,...sisa][i]||"");tampilPengaruh();}
     $$(`[name=${id}_desa]`).forEach(x=>x.checked=x.value==d.value);cekMiripNanti(el);};
   const segar=()=>{
     const j=$$(`[name=${id}_jejak]:checked`).map(x=>x.value);
@@ -693,7 +736,7 @@ function isiKartu(el,c){
   const k=el.querySelector("[name=kec]"),d=el.querySelector("[name=desa]");k.value=c.kec||"";k.onchange();d.value=c.desa||"";$$(`[name=${id}_desa]`).forEach(x=>x.checked=x.value==d.value);
   ["w1","w2","w3"].forEach(w=>el.querySelector(`[name=${w}]`).value=c[w]||"");
   if(c.hp){el.querySelector(".boxHp").classList.remove("hidden");el.querySelector(".tambahHp").classList.add("hidden");}
-  if(c.w2||c.w3){el.querySelector(".boxDesaLain").classList.remove("hidden");el.querySelector(".tambahDesa").classList.add("hidden");}
+  el._tampilPengaruh();
   el.querySelector("[name=partai]").value=c.partai||"";el.querySelector("[name=suaraLalu]").value=c.suaraLalu||"";
   el.querySelector("[name=jejakLain]").value=c.jejakLain||"";el.querySelector("[name=alasan]").value=c.alasan||"";
   el._segar();
@@ -737,7 +780,7 @@ function cekCalon(el){
   if(!c.peran)e.push([ch("peran"),"Pilih peran"]);
   else if(c.peran=="Lainnya")e.push([q("[name=peranLain]"),"Isi peran lainnya"]);
   if(!c.basis)e.push([ch("basis"),"Pilih minimal satu sumber basis"]);
-  if(!c.w1)e.push([q("[name=w1]"),"Pilih desa pengaruh"]);
+  if(!c.w1)e.push([q(".pengaruhTags"),"Pilih minimal satu desa pengaruh"]);
   if(!c.suara)e.push([ch("suara"),"Pilih perkiraan suara"]);
   if(c.jejak.includes("Pernah caleg")&&!c.partai)e.push([q("[name=partai]"),"Pilih partai"]);
   if(c.jejak.includes("Lainnya")&&!c.jejakLain)e.push([q("[name=jejakLain]"),"Isi rekam jejak lainnya"]);
