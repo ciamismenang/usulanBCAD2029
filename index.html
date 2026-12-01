@@ -45,7 +45,6 @@ main{max-width:620px;margin:0 auto;padding:12px}
 .mandatBanner{background:#fff;border:1px solid var(--garis);border-left:4px solid var(--hijau);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .pbar .track{position:relative}
 .pbar .garis30{position:absolute;top:-3px;bottom:-3px;width:2px;background:#22180F;left:30%}
-.miripInfo{margin-top:10px;background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45}
 .kartu h2{font-size:15px;margin:0 0 10px;color:var(--hijau);display:flex;justify-content:space-between;align-items:center;gap:8px}
 label.t{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
 input[type=text],input[type=tel],input[type=password],input[type=number],select{width:100%;padding:10px;border:1px solid var(--garis);border-radius:8px;font-size:16px;background:#fff}
@@ -192,7 +191,7 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
 <div id="pesan"></div>
 <div class="hero"><div class="ikon">⚡</div><div><b>±2 menit per calon</b><span>Hampir semua isian tinggal ketuk. Isian tersimpan otomatis di HP ini.</span></div></div>
 <div class="stepper" id="stepper"><div data-s="1"><i>1</i>Pengusul</div><div data-s="2"><i>2</i>Calon</div><div data-s="3"><i>3</i>Kirim</div></div>
-<div class="mandatBanner">🎯 <b>Mandat partai:</b> minimal <b>30% perempuan</b> &amp; <b>30% anak muda (&lt;35 saat dilantik)</b>. Hitungannya otomatis dari jenis kelamin &amp; usia.</div>
+<div id="areaCalonAtas" class="hidden"><div class="mandatBanner">🎯 <b>Mandat partai:</b> minimal <b>30% perempuan</b> &amp; <b>30% anak muda (&lt;35 saat dilantik)</b>. Hitungannya otomatis dari jenis kelamin &amp; usia.</div></div>
 <div id="bannerDraf" class="peringatan hidden" style="margin:0 0 12px">Draf terakhir di HP ini sudah dipulihkan. <a href="#" id="hapusDraf">Hapus draf</a></div>
 <form id="f" novalidate autocomplete="on">
   <div class="kartu" id="kartuPengusul">
@@ -244,8 +243,10 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
       </div>
     </div>
     <button type="button" class="btn btn-utama btnLanjut" id="lanjutPengusul">Lanjut isi calon →</button>
+    <div class="kecil" id="fokusPengusul" style="text-align:center;margin-top:8px">Isian calon BCAD muncul setelah identitas pengusul lengkap.</div>
   </div>
 
+  <div id="areaCalon" class="hidden">
   <div class="kartu hidden" id="boxKode">
     <h2>Kode pengusul</h2>
     <div class="kecil" id="pesanKode"></div>
@@ -254,8 +255,9 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
   </div>
   <div id="daftar"></div>
   <button type="button" class="btn btn-dua" id="tambah">+ Tambah calon lain</button>
+  </div>
 </form>
-<div id="barKirim"><div class="isi"><div class="info" id="infoKirim"><b>0 calon</b><br>belum ada yang siap</div><button type="button" class="btn btn-utama" id="kirim">Kirim usulan</button></div></div>
+<div id="barKirim" class="hidden"><div class="isi"><div class="info" id="infoKirim"><b>0 calon</b><br>belum ada yang siap</div><button type="button" class="btn btn-utama" id="kirim">Kirim usulan</button></div></div>
 </main>
 
 <!-- ================= USULAN SAYA ================= -->
@@ -321,8 +323,6 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
     <select name="desa" class="hidden"></select>
     <div class="sub-l labelDesa hidden">Desa</div>
     <div class="chips desaChips"></div>
-    <div class="miripInfo hidden"></div>
-    <div class="kecil cekStatus hidden"></div>
     <button type="button" class="tautan tambahHp">+ No. HP calon (opsional)</button>
     <div class="boxHp hidden"><label class="t sub-t">No. HP calon</label><input type="tel" name="hp" inputmode="tel"></div></div>
 
@@ -368,7 +368,7 @@ label.t.sub-t{font-size:13px;margin:12px 0 6px}
 
 <script>
 /* ====== KONFIGURASI ====== */
-const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbwKtYsBSlBJ1VkSaGe8rBxyQiJ1F943l_4ys5XunkDJJZ48nbkNk7RiqJeJy0iKzi3eVA/exec";   // dari Apps Script: Deploy > Web app
+const URL_SCRIPT = "ISI_URL_WEB_APP_APPS_SCRIPT";   // dari Apps Script: Deploy > Web app
 const MAKS = 5;                                       // maks. calon per pengusul DPC & kader (dicek juga di server); Bidang DPD tanpa batas
 const MAKS_LAYAR_BIDANG = 30;                         // bidang: kartu per sekali kirim (banyak calon sekaligus → pakai Google Sheet impor)
 const maksKini=()=>unsurP()=="Bidang DPD"?MAKS_LAYAR_BIDANG:MAKS;
@@ -509,11 +509,6 @@ function demoPost(d){
     const buka=new Date()<=new Date(DEMO_BATAS);
     return {ok:true,maks:e[0].indexOf("BID:")==0?0:MAKS,label:e[1].label,calon:demoRows.filter(r=>r.kunci==e[0]).map(r=>({...r,status:r.status||"Baru",bisaUbah:buka&&(r.status||"Baru")=="Baru"}))};
   }
-  if(d.aksi=="cekMirip"){
-    let h="";demoRows.forEach(r=>{if(r.status=="Ditarik"||!r.nama||r.id==d.kecuali)return;
-      if(mirip_({nama:d.nama,kec:d.kec,desa:d.desa,jk:d.jk},{nama:r.nama,kec:r.kec,desa:r.desa,jk:r.jk}))h=(h=="desa"||r.desa==d.desa)?"desa":"kecamatan";});
-    return {ok:true,mirip:h};
-  }
   if(d.aksi=="ubah"||d.aksi=="tarik"){
     if(new Date()>new Date(DEMO_BATAS))return {ok:false,pesan:"Masa usulan sudah ditutup."};
     const e=Object.entries(demoKode).find(([k,v])=>v.kode==d.kode);
@@ -546,7 +541,7 @@ $$(".tabs button").forEach(b=>b.onclick=()=>{
   $("#tab-form").classList.toggle("hidden",b.dataset.tab!="form");
   $("#tab-dash").classList.toggle("hidden",b.dataset.tab!="dash");
   $("#tab-saya").classList.toggle("hidden",b.dataset.tab!="saya");
-  $("#barKirim").classList.toggle("hidden",b.dataset.tab!="form");
+  $("#barKirim").classList.toggle("hidden",b.dataset.tab!="form"||!$("#kartuPengusul").classList.contains("ringkas"));
   if(b.dataset.tab=="saya")isiKodeTersimpan();
   if(b.dataset.tab=="dash"&&!REKAP)muat();
 });
@@ -685,7 +680,7 @@ function buatKartu(){
   };
   dc.addEventListener("change",e=>{if(e.target.name==id+"_desa"){d.value=e.target.value;d.onchange();}});
   d.onchange=()=>{if(d.value){const L=wList(),baru=k.value+" — "+d.value;const sisa=L.slice(1).filter(v=>v!=baru);wIn.forEach((x,i)=>x.value=[baru,...sisa][i]||"");tampilPengaruh();}
-    $$(`[name=${id}_desa]`).forEach(x=>x.checked=x.value==d.value);cekMiripNanti(el);};
+    $$(`[name=${id}_desa]`).forEach(x=>x.checked=x.value==d.value);};
   const segar=()=>{
     const j=$$(`[name=${id}_jejak]:checked`).map(x=>x.value);
     el.querySelector(".boxCaleg").classList.toggle("hidden",!j.includes("Pernah caleg"));
@@ -702,26 +697,10 @@ function buatKartu(){
       `<br><span class="kecil">${esc(c.desa||"")}${c.kec?", "+esc(c.kec):""}${c.suara?" · suara "+esc(c.suara):""}</span>`;
     if(typeof statusUI=="function")statusUI();
   };
-  el.addEventListener("change",e=>{segar();hapusErr(e.target);if(e.target.matches("[name=nama],[name=desa],[name=kec]")||e.target.name==id+"_jk")cekMiripNanti(el);});
+  el.addEventListener("change",e=>{segar();hapusErr(e.target);});
   el.addEventListener("input",e=>{hapusErr(e.target);segar();});
   el._segar=segar;
   return el;
-}
-/* ---------- Lapis A: cek nama mirip saat mengisi ---------- */
-function cekMiripNanti(el){clearTimeout(el._tMirip);el._tMirip=setTimeout(()=>cekMirip(el),500);}
-async function cekMirip(el){
-  const c=dataCalon(el),box=el.querySelector(".miripInfo");
-  if(!c.nama||normNama_(c.nama).length<3||!c.kec){box.classList.add("hidden");delete el.dataset.mirip;return;}
-  const pe=el.querySelector(".cekStatus");if(pe){pe.innerHTML=putar("Memeriksa nama…");pe.classList.remove("hidden");}
-  try{const j=await api({aksi:"cekMirip",nama:c.nama,kec:c.kec,desa:c.desa,jk:c.jk,kecuali:el.dataset.idUsulan||""});
-    if(j.ok&&j.mirip){
-      el.dataset.mirip=j.mirip;
-      box.innerHTML=`⚠️ Nama yang mirip sudah diusulkan pengusul lain di <b>${j.mirip=="desa"?"desa":"kecamatan"} yang sama</b>. Jika orangnya sama, tetap kirim. Mohon isi <b>No. HP calon</b> agar admin bisa memastikan orangnya.`;
-      box.classList.remove("hidden");el.querySelector(".boxHp").classList.remove("hidden");el.querySelector(".tambahHp").classList.add("hidden");
-    }else{delete el.dataset.mirip;box.classList.add("hidden");}
-    segar_(el);
-  }catch(e){}
-  if(pe)pe.classList.add("hidden");
 }
 const segar_=el=>el._segar&&el._segar();
 /* Unsur BCAD diturunkan dari JK, usia, dan status (mandat 30% perempuan & 30% anak muda) */
@@ -786,7 +765,6 @@ function cekCalon(el){
   if(c.jejak.includes("Lainnya")&&!c.jejakLain)e.push([q("[name=jejakLain]"),"Isi rekam jejak lainnya"]);
   if(!c.logistik)e.push([ch("logistik"),"Pilih perkiraan biaya"]);
   if(!c.alasan)e.push([q("[name=alasan]"),"Isi alasan dalam 1 kalimat"]);
-  if(el.dataset.mirip&&c.hp.replace(/\D/g,"").length<9)e.push([q("[name=hp]"),"Isi No. HP calon (nama mirip sudah diusulkan)"]);
   return e;
 }
 function urut(){
@@ -831,7 +809,7 @@ function pulihkanDraf(){
   BIDANG_TUNDA=d.bidang||"";if(BIDANG_TUNDA)$("#bidang").value=BIDANG_TUNDA;
   if(d.manual){$("#kaderManual").checked=true;$("#kaderManual").onchange();}
   $("#namaKaderManual").value=d.namaKaderManual||"";$("#kecKaderManual").value=d.kecKaderManual||"";$("#pHp").value=d.hp||"";
-  if(d.calon&&d.calon.length){$("#daftar").innerHTML="";d.calon.slice(0,maksKini()).forEach(c=>{const el=tambah();isiKartu(el,{...c,unsur:c.unsur.join?c.unsur.join("; "):c.unsur});cekMirip(el);});}
+  if(d.calon&&d.calon.length){$("#daftar").innerHTML="";d.calon.slice(0,maksKini()).forEach(c=>{const el=tambah();isiKartu(el,{...c,unsur:c.unsur.join?c.unsur.join("; "):c.unsur});});}
   $("#bannerDraf").classList.remove("hidden");
   setTimeout(()=>{$$("#daftar .calon").forEach(x=>{if(!cekCalon(x).length)ringkas(x,true);});if(!cekPengusul().length)ringkasPengusul(true);},0);
 }
@@ -945,7 +923,7 @@ function bukaEdit(it,c,j){
   const bs=document.createElement("button");bs.type="button";bs.className="btn btn-utama";bs.style.marginTop="14px";bs.textContent="Simpan perubahan";
   el.appendChild(bs);
   el.dataset.idUsulan=c.id;
-  it.replaceWith(el);isiKartu(el,c);cekMirip(el);el.scrollIntoView({block:"start",behavior:"smooth"});
+  it.replaceWith(el);isiKartu(el,c);el.scrollIntoView({block:"start",behavior:"smooth"});
   bs.onclick=async()=>{
     bersihkanErr(el);const er=cekCalon(el);
     if(er.length){er.forEach(([n,m])=>tandai(n,m));er[0][0].scrollIntoView({block:"center",behavior:"smooth"});modal("Belum bisa disimpan",`Ada ${er.length} isian yang belum lengkap, sudah ditandai merah.`,false);return;}
@@ -1076,7 +1054,12 @@ function ringkasPengusul(ya){
   const k=$("#kartuPengusul");
   if(ya){const p=pengusul();
     $("#ringkasPengusul").innerHTML=`<b>${esc(p.unsur=="Struktur DPC"?"DPC "+p.dpc:p.unsur=="Bidang DPD"?p.bidang:"Kader")}</b><br><span class="kecil">${esc(p.nama)}${p.unsur=="Kader"&&p.dpc?" · "+esc(p.dpc):""}</span>`;}
-  k.classList.toggle("ringkas",ya);statusUI();
+  k.classList.toggle("ringkas",ya);
+  /* Isian calon baru tampil setelah identitas pengusul selesai, supaya tidak tertukar */
+  $("#areaCalon").classList.toggle("hidden",!ya);$("#areaCalonAtas").classList.toggle("hidden",!ya);
+  $("#barKirim").classList.toggle("hidden",!ya||$("#tab-form").classList.contains("hidden"));
+  $("#fokusPengusul").classList.toggle("hidden",ya);
+  statusUI();
 }
 $("#lanjutPengusul").onclick=()=>{
   bersihkanErr($("#kartuPengusul"));const e=cekPengusul();
